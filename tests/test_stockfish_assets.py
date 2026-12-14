@@ -66,3 +66,17 @@ def test_wrong_architecture_is_not_selected():
     assert ds._pick_asset([], "linux", "x86_64") is None
     assert ds._pick_asset(NEW_ASSETS, "sunos", "x86_64") is None
 
+
+def test_download_archive_reuses_complete_part_file(tmp_path):
+    ds = _load_downloader()
+    dest = tmp_path / "stockfish.tar.gz"
+    part = tmp_path / "stockfish.tar.gz.part"
+    part.write_bytes(b"complete-archive")
+    ds._download_archive(
+        "file:///nonexistent-source",
+        dest,
+        expected_size=len(b"complete-archive"),
+        attempts=1,
+    )
+    assert dest.read_bytes() == b"complete-archive"
+    assert not part.exists()

@@ -250,6 +250,17 @@ def run_all(json_path: str | None = None) -> None:
                 nps = info.get("nps", int(nodes / max(dt, 1e-6)))
                 depth = info.get("depth", 0)
                 score = info.get("score")
+                score_white = score.white() if score is not None else None
+                score_cp = (
+                    int(score_white.score())
+                    if score_white is not None and score_white.is_score()
+                    else None
+                )
+                score_mate = (
+                    int(score_white.mate())
+                    if score_white is not None and score_white.is_mate()
+                    else None
+                )
                 print(f"Stockfish ({threads}T): depth={depth}, nodes={nodes:,}, nps={nps:,}/s, score={score}", flush=True)
                 report["stockfish"].append(
                     {
@@ -257,7 +268,8 @@ def run_all(json_path: str | None = None) -> None:
                         "depth": depth,
                         "nodes": nodes,
                         "nps": nps,
-                        "score": str(score),
+                        "score_cp_white": score_cp,
+                        "score_mate_white": score_mate,
                     }
                 )
             finally:

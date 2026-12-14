@@ -21,3 +21,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -q
+
+      - name: Static content audit
+        run: python scripts/audit_content.py --static-only

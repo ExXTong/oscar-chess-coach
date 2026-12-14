@@ -58,6 +58,13 @@ def _eval_position(
     return best_mv, cp_white, None
 
 
+def _mate_for_mover(mate_white: int | None, mover: chess.Color) -> int | None:
+    """Convert a mate-in-N score from White's perspective to the mover's perspective."""
+    if mate_white is None or mate_white == 0:
+        return None
+    return mate_white if mover == chess.WHITE else -mate_white
+
+
 def analyze_game_for_review(
     game_id: str,
     san_moves: list[str],
@@ -147,34 +154,47 @@ def analyze_game_for_review(
         best_mv, cp_before_w, mate_before = evals[idx - 1]
         ref_mv, cp_after_w, mate_after = evals[idx]
 
-        best_cp_mover = cp_before_w if mover == chess.WHITE else -cp_before_w
-        played_cp_mover = cp_after_w if mover == chess.WHITE else -cp_after_w
-
-        if b_after.is_checkmate():
-            cp_loss = 0
-        elif best_mv is not None and mv == best_mv:
-            cp_loss = 0
-        else:
-            cp_loss = max(0, best_cp_mover - played_cp_mover)
-
-        acc = round(max(5.0, min(100.0, 100.0 * (2.71828 ** (-cp_loss / 220.0)))), 1)
-
         best_san = b_before.san(best_mv) if best_mv is not None else None
         ref_san = b_after.san(ref_mv) if ref_mv is not None else None
 
-        # Check if mover walked into opponent's forced mate
-        opp_mate_in: int | None = None
-        if mate_after is not None and mate_after != 0:
-            opp_m = -mate_after if mover == chess.WHITE else mate_after
-            if opp_m > 0:
-                opp_mate_in = opp_m
-
-        # Check if mover missed a forced mate
+        # Mate scores are converted to the mover's perspective:
+        # positive = mover mates in N, negative = mover gets mated in N.
+        mover_best_mate = _mate_for_mover(mate_before, mover)
+        mover_after_mate = _mate_for_mover(mate_after, mover)
+        opp_mate_in: int | None = (
+            -mover_after_mate
+            if mover_after_mate is not None and mover_after_mate < 0
+            else None
+        )
         missed_mate_in: int | None = None
-        if mate_before is not None and mate_before != 0:
-            my_m = mate_before if mover == chess.WHITE else -mate_before
-            if my_m > 0 and cp_loss >= 260:
-                missed_mate_in = my_m
+        if (
+            mover_best_mate is not None
+            and mover_best_mate > 0
+            and best_mv is not None
+            and mv != best_mv
+            and not b_after.is_checkmate()
+            and (mover_after_mate is None or mover_after_mate > mover_best_mate)
+        ):
+            missed_mate_in = mover_best_mate
+
+        mate_loss = False
+        cp_loss: int | None
+        if b_after.is_checkmate() or (best_mv is not None and mv == best_mv):
+            cp_loss = 0
+            acc = 100.0
+        elif opp_mate_in is not None:
+            mate_loss = True
+            cp_loss = None
+            acc = 5.0
+        elif missed_mate_in is not None:
+            mate_loss = True
+            cp_loss = None
+            acc = 10.0
+        else:
+            best_cp_mover = cp_before_w if mover == chess.WHITE else -cp_before_w
+            played_cp_mover = cp_after_w if mover == chess.WHITE else -cp_after_w
+            cp_loss = max(0, best_cp_mover - played_cp_mover)
+            acc = round(max(5.0, min(100.0, 100.0 * (2.71828 ** (-cp_loss / 220.0)))), 1)
 
         captured_piece = b_before.piece_at(mv.to_square)
         fork_targets = _detect_fork(b_after, mv.to_square, mover)
@@ -185,7 +205,20 @@ def analyze_game_for_review(
         if b_after.is_checkmate():
             grade, label, mood = "brilliant", "绝杀！", "cheering"
             comment = f"第 {idx} 步：{who}走出 {san} 直接将杀，锁定胜局！"
-        elif cp_loss <= 15 and (
+        elif missed_mate_in is not None:
+            grade, label, mood = "blunder", "漏着", "shocked"
+            comment = (
+                f"错过绝杀！此时走绿箭头 {best_san} 其实有 {missed_mate_in} 步必杀，"
+                f"走 {san} 让对手逃出生天。"
+            )
+        elif opp_mate_in is not None:
+            grade, label, mood = "blunder", "漏着", "shocked"
+            ref_part = f"红箭头 {ref_san} " if ref_san else ""
+            comment = (
+                f"致命漏算！{who}走 {san} 后，对方其实有 {ref_part}开始的 {opp_mate_in} 步必杀！"
+                f"（哪怕{who}瞄着下一步将死对手也来不及）。正确应走绿箭头 {best_san}。"
+            )
+        elif cp_loss is not None and cp_loss <= 15 and (
             len(fork_targets) >= 2
             or (captured_piece and PIECE_VALUES[captured_piece.piece_type] >= 500)
         ):
@@ -194,38 +227,31 @@ def analyze_game_for_review(
                 comment = f"漂亮的一招“捉双”！{who}走 {san} 同时威胁 {' 和 '.join(fork_targets[:2])}。"
             else:
                 comment = f"精准吃掉对方大子（{san}），几乎无损！"
-        elif cp_loss <= 25:
+        elif cp_loss is not None and cp_loss <= 25:
             grade, label, mood = "great", "好棋", "happy"
             comment = f"{who}这步 {san} 下得非常精准（损失 {cp_loss} cp），完全符合引擎思路。"
-        elif cp_loss <= 65:
+        elif cp_loss is not None and cp_loss <= 65:
             grade, label, mood = "good", "稳健", "happy"
             comment = f"{san} 是稳健着法（损失 {cp_loss} cp）。引擎最推荐的是 {best_san}。"
-        elif cp_loss <= 135:
+        elif cp_loss is not None and cp_loss <= 135:
             grade, label, mood = "inaccuracy", "缓手", "thinking"
             comment = f"{who}走 {san} 稍慢了一步（损失 {cp_loss} cp）。绿箭头 {best_san} 更主动。"
-        elif cp_loss <= 260:
+        elif cp_loss is not None and cp_loss <= 260:
             grade, label, mood = "mistake", "失误", "worried"
             ref_part = f"对手可走红箭头 {ref_san} 反击。" if ref_san else ""
             comment = f"{who}走 {san} 出现失误（损失 {cp_loss} cp）。{ref_part}推荐改走绿箭头 {best_san}。"
         else:
             grade, label, mood = "blunder", "漏着", "shocked"
-            if opp_mate_in is not None:
-                ref_part = f"红箭头 {ref_san} " if ref_san else ""
-                comment = (
-                    f"致命漏算！{who}走 {san} 后，对方其实有 {ref_part}开始的 {opp_mate_in} 步必杀！"
-                    f"（哪怕{who}瞄着下一步将死对手也来不及）。正确应走绿箭头 {best_san}。"
-                )
-            elif missed_mate_in is not None:
-                comment = (
-                    f"错过绝杀！此时走绿箭头 {best_san} 其实有 {missed_mate_in} 步必杀，"
-                    f"走 {san} 让对手逃出生天。"
-                )
-            elif risk_level == "danger" and risk_note:
-                loss_str = "必杀局面" if cp_loss >= 10000 else f"损失 {cp_loss} cp"
+            if risk_level == "danger" and risk_note:
+                loss_str = f"损失 {cp_loss} cp" if cp_loss is not None else "必杀局面"
                 comment = f"{risk_note}。推荐改走绿箭头 {best_san}（{loss_str}）。"
             else:
                 ref_part = f"对方走红箭头 {ref_san} 即可抓住破绽。" if ref_san else ""
-                loss_str = "局势急转直下" if cp_loss >= 10000 else f"损失较大（{cp_loss} cp）"
+                loss_str = (
+                    f"损失较大（{cp_loss} cp）"
+                    if cp_loss is not None
+                    else "局势急转直下"
+                )
                 comment = f"{who}走 {san} {loss_str}。{ref_part}更佳选择是绿箭头 {best_san}。"
 
         if by == "player":
@@ -263,6 +289,7 @@ def analyze_game_for_review(
                 "eval_cp_white": cp_after_w,
                 "win_prob_white": round(cp_to_win_prob(cp_after_w), 4),
                 "mate_in": mate_after,
+                "mate_loss": mate_loss,
                 "grade": grade,
                 "label_zh": label,
                 "mood": mood,

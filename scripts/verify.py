@@ -99,7 +99,17 @@ def verify_http_e2e() -> None:
         assert status["engine"]["maia_available"] is True
         assert status["engine"]["stockfish_available"] is True
 
-        for path in ("/", "/static/style.css", "/static/pieces.js", "/static/app.js"):
+        for path in (
+            "/",
+            "/static/style.css",
+            "/static/pieces.js",
+            "/static/js/core.js",
+            "/static/js/board.js",
+            "/static/js/panels.js",
+            "/static/js/review.js",
+            "/static/js/placement.js",
+            "/static/js/main.js",
+        ):
             with opener.open(f"{base}{path}", timeout=2) as r:
                 body = r.read()
                 assert r.status == 200 and len(body) > 100

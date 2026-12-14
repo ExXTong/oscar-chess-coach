@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -109,21 +110,26 @@ def engine_checks(engine: StockfishEngine, time_limit: float = 0.25) -> list[str
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Audit puzzles and placement questions.")
+    parser.add_argument("--static-only", action="store_true", help="Skip Stockfish engine checks")
+    args = parser.parse_args()
+
     errors = static_checks()
     print(f"[static] {len(PUZZLES)} puzzles, {len(PLACEMENT_QUESTIONS)} placement questions: "
           f"{'OK' if not errors else str(len(errors)) + ' error(s)'}")
 
-    engine = StockfishEngine(threads=2, hash_mb=64)
-    try:
-        if engine.available:
-            print(f"[engine] {engine.version_name}")
-            engine_errors = engine_checks(engine)
-            print(f"[engine] checks: {'OK' if not engine_errors else str(len(engine_errors)) + ' error(s)'}")
-            errors.extend(engine_errors)
-        else:
-            print("[engine] Stockfish not available; skipped engine checks")
-    finally:
-        engine.close()
+    if not args.static_only:
+        engine = StockfishEngine(threads=2, hash_mb=64)
+        try:
+            if engine.available:
+                print(f"[engine] {engine.version_name}")
+                engine_errors = engine_checks(engine)
+                print(f"[engine] checks: {'OK' if not engine_errors else str(len(engine_errors)) + ' error(s)'}")
+                errors.extend(engine_errors)
+            else:
+                print("[engine] Stockfish not available; skipped engine checks")
+        finally:
+            engine.close()
 
     for error in errors:
         print(f"ERROR: {error}", file=sys.stderr)
