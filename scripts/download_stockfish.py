@@ -7,6 +7,7 @@ import shutil
 import stat
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -19,23 +20,43 @@ API_URL = "https://api.github.com/repos/official-stockfish/Stockfish/releases/la
 def _pick_asset(assets: list[dict]) -> dict | None:
     sys_name = sys.platform
     arch = platform.machine().lower()
-    is_arm64 = "arm" in arch or "aarch64" in arch
+    is_arm64 = any(k in arch for k in ("arm64", "aarch64", "armv8"))
+    is_x86_64 = any(k in arch for k in ("x86_64", "amd64", "x64"))
+    is_riscv64 = "riscv64" in arch
 
     if sys_name == "win32":
-        pool = [a for a in assets if "windows" in a["name"].lower() and a["name"].lower().endswith(".zip")]
-        prefs = ("armv8-dotprod", "arm64", "armv8", "aarch64") if is_arm64 else ("x86-64-avx2", "x86-64-sse41", "x86-64.zip")
+        platform_match = lambda n: "windows" in n and n.endswith(".zip")
     elif sys_name == "darwin":
-        pool = [a for a in assets if "macos" in a["name"].lower() and (a["name"].lower().endswith(".tar") or a["name"].lower().endswith(".tar.gz"))]
-        prefs = ("m1-apple-silicon", "apple-silicon", "arm64") if is_arm64 else ("x86-64-avx2", "x86-64-sse41", "x86-64")
+        platform_match = lambda n: "macos" in n and n.endswith((".tar", ".tar.gz", ".tgz"))
+    elif sys_name.startswith("linux"):
+        platform_match = lambda n: ("linux" in n or "ubuntu" in n) and n.endswith((".tar", ".tar.gz", ".tgz"))
     else:
-        pool = [a for a in assets if "ubuntu" in a["name"].lower() and (a["name"].lower().endswith(".tar") or a["name"].lower().endswith(".tar.gz"))]
-        prefs = ("armv8-dotprod", "arm64", "armv8", "aarch64") if is_arm64 else ("x86-64-avx2", "x86-64-sse41", "x86-64")
+        return None
 
-    for kw in prefs:
-        for a in pool:
-            if kw in a["name"].lower():
-                return a
-    return pool[0] if pool else None
+    pool = [a for a in assets if platform_match(a["name"].lower())]
+    if not pool:
+        return None
+
+    if is_arm64:
+        arch_tokens = ("arm64", "aarch64", "armv8", "apple-silicon", "m1")
+    elif is_x86_64:
+        arch_tokens = ("x86-64", "x86_64", "amd64", "x64")
+    elif is_riscv64:
+        arch_tokens = ("riscv64",)
+    else:
+        arch_tokens = ()
+
+    for a in pool:
+        name = a["name"].lower()
+        if any(token in name for token in arch_tokens):
+            return a
+
+    # macOS ships a single universal build; other platforms must match an
+    # explicit architecture (or be a clearly labelled universal build).
+    for a in pool:
+        if "universal" in a["name"].lower():
+            return a
+    return None
 
 
 def main() -> None:
@@ -50,7 +71,11 @@ def main() -> None:
 
     chosen = _pick_asset(assets)
     if chosen is None:
-        raise RuntimeError(f"No Stockfish binary archive found for {sys.platform}/{platform.machine()}")
+        available = ", ".join(a["name"] for a in assets)
+        raise RuntimeError(
+            f"No Stockfish binary archive found for {sys.platform}/{platform.machine()} "
+            f"(available: {available})"
+        )
 
     archive_path = ENGINES_DIR / chosen["name"]
     print(f"Downloading {chosen['name']} ({chosen['size'] / 1024 / 1024:.1f} MB)...")
@@ -62,33 +87,35 @@ def main() -> None:
         shutil.copyfileobj(r, f)
 
     print("Extracting...")
-    if archive_path.suffix == ".zip":
-        with zipfile.ZipFile(archive_path, "r") as zf:
-            zf.extractall(ENGINES_DIR)
-    else:
-        with tarfile.open(archive_path, "r:*") as tf:
-            tf.extractall(ENGINES_DIR)
+    extract_dir = Path(tempfile.mkdtemp(prefix="stockfish-extract-", dir=ENGINES_DIR))
+    target_bin = ENGINES_DIR / ("stockfish.exe" if sys.platform == "win32" else "stockfish")
+    try:
+        if archive_path.suffix == ".zip":
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                zf.extractall(extract_dir)
+        else:
+            with tarfile.open(archive_path, "r:*") as tf:
+                tf.extractall(extract_dir)
 
-    if sys.platform == "win32":
-        bins = list(ENGINES_DIR.rglob("stockfish*.exe"))
-        target_bin = ENGINES_DIR / "stockfish.exe"
-    else:
-        bins = [
-            p for p in ENGINES_DIR.rglob("stockfish*")
-            if p.is_file() and not p.suffix and p.name != "stockfish"
-        ]
-        target_bin = ENGINES_DIR / "stockfish"
+        if sys.platform == "win32":
+            bins = list(extract_dir.rglob("stockfish*.exe"))
+        else:
+            bins = [
+                p for p in extract_dir.rglob("stockfish*")
+                if p.is_file() and not p.suffix
+            ]
 
-    if not bins:
-        raise RuntimeError("No Stockfish binary found after extraction")
+        if not bins:
+            raise RuntimeError("No Stockfish binary found after extraction")
 
-    if bins[0] != target_bin:
         shutil.copy2(bins[0], target_bin)
-    if sys.platform != "win32":
-        st = os.stat(target_bin)
-        os.chmod(target_bin, st.st_mode | stat.S_IEXEC)
+        if sys.platform != "win32":
+            st = os.stat(target_bin)
+            os.chmod(target_bin, st.st_mode | stat.S_IEXEC)
+    finally:
+        shutil.rmtree(extract_dir, ignore_errors=True)
+        archive_path.unlink(missing_ok=True)
 
-    archive_path.unlink(missing_ok=True)
     print(f"[OK] Stockfish ready -> {target_bin} (from {chosen['name']})")
 
 
