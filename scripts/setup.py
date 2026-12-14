@@ -15,8 +15,8 @@ def run_step(title: str, cmd: list[str]) -> None:
 
 def main() -> None:
     model_tier = sys.argv[1] if len(sys.argv) > 1 else "maia3-23m"
-    if model_tier not in ("maia3-5m", "maia3-23m"):
-        print("Usage: python scripts/setup.py [maia3-5m | maia3-23m]")
+    if model_tier not in ("maia3-5m", "maia3-23m", "maia3-79m"):
+        print("Usage: python scripts/setup.py [maia3-5m | maia3-23m | maia3-79m]")
         sys.exit(1)
 
     py = sys.executable

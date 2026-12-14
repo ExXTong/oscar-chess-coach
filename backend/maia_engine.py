@@ -73,11 +73,14 @@ class Maia3OnnxEngine:
     def _find_model(self) -> Path | None:
         if not MODELS_DIR.exists():
             return None
-        # Prefer our pure-4D NPU-ready Maia-3 ONNX (23M first if present, then 5M)
+        # Prefer our pure-4D NPU-ready Maia-3 ONNX (79M -> 23M -> 5M)
         for name in (
+            "maia3-79m.npu4d.onnx",
             "maia3-23m.npu4d.onnx",
             "maia3-5m.npu4d.onnx",
             "maia3-5m.fp32.qnn.onnx",
+            "maia3-79m.fp32.onnx",
+            "maia3-79m.fp16.onnx",
             "maia3-23m.fp32.onnx",
             "maia3-23m.fp16.onnx",
             "maia3-5m.fp32.onnx",
