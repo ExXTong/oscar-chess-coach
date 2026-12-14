@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <ellipse cx="50" cy="90" rx="31" ry="5.5" fill="#0F172A" fill-opacity="0.16"/>
+  <!-- Base 3D lip -->
+  <rect x="20" y="76" width="60" height="12" rx="6" fill="#2B3640" stroke="#242D36" stroke-width="3.5"/>
+  <!-- Stylized rounded Duo-like horse silhouette -->
+  <path d="M28 76 C28 63 36 56 41 49 C34 50 25 51 21 47 C17 43 19 36 25 32 L36 25 C37 18 41 13 46 13 C49 13 51 16 51 20 C61 20 71 27 74 39 C77 50 75 64 72 76 Z" fill="#465564" stroke="#242D36" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Mane / back shade -->
+  <path d="M55 23 C64 25 70 32 72 41 C75 51 73 64 70.5 74 L57 74 C60 60 60 44 55 23 Z" fill="#333F4B" opacity="0.7"/>
+  <!-- Playful mane ridge -->
+  <path d="M57 24 C66 28 70 37 70 48" stroke="#7D92A6" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+  <!-- Expressive friendly eye -->
+  <circle cx="40" cy="32.5" r="3.4" fill="#E2ECF4"/>
+  <circle cx="38.8" cy="31.3" r="1.1" fill="#FFFFFF"/>
+  <!-- Cute nostril -->
+  <circle cx="25.5" cy="41.5" r="1.7" fill="#7D92A6" opacity="0.75"/>
+</svg>

@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-chess>=1.10.0
+numpy>=1.26.0
+onnx>=1.16.0
+onnxruntime>=1.19.0
+huggingface-hub>=0.25.0
+# Optional for Qualcomm Snapdragon X Elite / Hexagon NPU acceleration on Windows ARM64:
+# pip install onnxruntime-qnn

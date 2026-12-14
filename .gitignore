@@ -1,0 +1,24 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Large model weights & engine binaries (downloaded via scripts/setup.py or GitHub Releases)
+models/*.onnx
+models/*.onnx_data
+models/*.data
+models/.cache/
+engines/
+
+# Personal player profiles & local game history
+data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

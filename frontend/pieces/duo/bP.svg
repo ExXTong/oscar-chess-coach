@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <ellipse cx="50" cy="90" rx="31" ry="5.5" fill="#0F172A" fill-opacity="0.16"/>
+  <!-- Base 3D lip -->
+  <rect x="24" y="76" width="52" height="12" rx="6" fill="#2B3640" stroke="#242D36" stroke-width="3.5"/>
+  <!-- Body -->
+  <path d="M31 77 C32 61 39 51 42 46 L58 46 C61 51 68 61 69 77 Z" fill="#465564" stroke="#242D36" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Right shading -->
+  <path d="M51 47 L57 47 C60 52 66 61 67 75 L51 75 Z" fill="#333F4B" opacity="0.65"/>
+  <!-- Collar -->
+  <rect x="34" y="42" width="32" height="9" rx="4.5" fill="#465564" stroke="#242D36" stroke-width="3.5"/>
+  <!-- Chunky round head -->
+  <circle cx="50" cy="29" r="15.5" fill="#465564" stroke="#242D36" stroke-width="3.5"/>
+  <path d="M52 15.5 A13.5 13.5 0 0 1 52 42.5 A11 13.5 0 0 0 52 15.5 Z" fill="#333F4B" opacity="0.7"/>
+  <!-- Cute specular highlight -->
+  <ellipse cx="43.5" cy="23.5" rx="4.5" ry="3" transform="rotate(-25 43.5 23.5)" fill="#5E7184" opacity="0.75"/>
+</svg>

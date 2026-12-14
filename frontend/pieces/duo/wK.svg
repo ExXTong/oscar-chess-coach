@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <ellipse cx="50" cy="90" rx="31" ry="5.5" fill="#0F172A" fill-opacity="0.16"/>
+  <!-- Base 3D lip -->
+  <rect x="19" y="76" width="62" height="12" rx="6" fill="#CFDCE7" stroke="#A9BBCB" stroke-width="3.5"/>
+  <!-- Chunky rounded cross on top -->
+  <rect x="45.5" y="10" width="9" height="22" rx="4.5" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.2"/>
+  <rect x="38.5" y="15.5" width="23" height="8.5" rx="4.25" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.2"/>
+  <!-- Royal double-lobed crown body -->
+  <path d="M27 76 C21 63 17 47 24 38 C30 30 41 33 50 40 C59 33 70 30 76 38 C83 47 79 63 73 76 Z" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Right shading -->
+  <path d="M50 41.5 C59 35 69 32 74.5 39.5 C80.5 47.5 77 62 71.5 74.5 L50 74.5 Z" fill="#E2ECF4" opacity="0.62"/>
+  <!-- Center ridge -->
+  <path d="M50 40 L50 66" stroke="#A9BBCB" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Collar band -->
+  <rect x="26" y="65" width="48" height="11" rx="5" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.5"/>
+</svg>

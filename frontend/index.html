@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-board="duo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oscar Chess — 动态 Elo 国际象棋陪练</title>
+  <link rel="stylesheet" href="/static/style.css?v=13" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Clean, Airy Modern Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="12" fill="url(#duoBrandGrad)"/>
+            <path d="M14 29 C14 23 17 20 19 18 C16 18 13 18 11.5 16.5 C10 15 11 12.5 13.5 11 L18 8.5 C18.5 6 20 4.5 22 4.5 C23.2 4.5 24 5.5 24 7 C28 7 31.5 10 32.5 14.5 C33.5 19 32.5 24.5 31 29 Z" fill="#FFFFFF"/>
+            <circle cx="20" cy="12" r="1.6" fill="#334155"/>
+            <rect x="11" y="28.5" width="21" height="4" rx="2" fill="#E6F9D5"/>
+            <defs>
+              <linearGradient id="duoBrandGrad" x1="0" y1="0" x2="40" y2="40">
+                <stop stop-color="#69DA08"/>
+                <stop offset="1" stop-color="#4BB500"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Oscar Chess</h1>
+          <div class="engine-subtitle" id="engineSubtitle">
+            <span class="status-dot"></span>
+            <span id="engineBadgeText">正在唤醒引擎...</span>
+            <span class="dot-sep">·</span>
+            <span id="latencyBadge">-- ms</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Profile Switcher Popover -->
+        <div class="popover-anchor">
+          <button id="btnProfile" class="icon-pill-btn profile-btn" title="切换或新建棋手档案">
+            <span id="headerAvatar">🙂</span>
+            <span id="headerProfileName">初学者</span>
+            <span class="caret">▾</span>
+          </button>
+
+          <div id="profilePopover" class="settings-popover profile-popover hidden">
+            <div class="pop-section">
+              <div class="pop-title">切换棋手档案（独立 Elo 与画像）</div>
+              <div id="profileList" class="profile-list"></div>
+            </div>
+
+            <div class="pop-section pop-create-box">
+              <div class="pop-title">＋ 新建档案</div>
+              <input id="newProfileName" class="pop-input" type="text" maxlength="20" placeholder="输入名字，如：练开局小号 / 朋友" />
+              <div id="avatarPicker" class="avatar-picker"></div>
+              <div class="elo-preset-row" id="eloPresetRow">
+                <button type="button" class="preset-chip" data-elo="200">200 萌新</button>
+                <button type="button" class="preset-chip active" data-elo="600">600 入门</button>
+                <button type="button" class="preset-chip" data-elo="1000">1000 进阶</button>
+                <button type="button" class="preset-chip" data-elo="1500">1500 高手</button>
+              </div>
+              <button id="btnCreateProfile" class="btn btn-primary btn-full">创建并切换</button>
+              <button id="btnProfilePlacement" type="button" class="btn btn-secondary btn-full" style="margin-top:8px;">🎯 实战定级赛（1 局测 Elo）</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Gamified Status Chips -->
+        <div class="metric-chip elo-chip" title="当前动态 Elo">
+          <span class="chip-icon">⚡</span>
+          <span id="headerElo">800</span>
+        </div>
+        <div class="metric-chip streak-chip" title="当前连胜">
+          <span class="chip-icon">🔥</span>
+          <span id="streakVal">0</span>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <!-- Settings Popover Trigger -->
+        <div class="popover-anchor">
+          <button id="btnSettings" class="icon-pill-btn" title="外观、棋子与 AI 设置">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>设置</span>
+          </button>
+
+          <div id="settingsPopover" class="settings-popover hidden">
+            <div class="pop-section">
+              <div class="pop-title">棋子美术风格</div>
+              <div class="piece-grid" id="pieceStyleGrid">
+                <button class="style-opt active" data-piece="duo">🦉 多邻国</button>
+                <button class="style-opt" data-piece="kosal">✦ 极简</button>
+                <button class="style-opt" data-piece="maestro">♟ 大师</button>
+                <button class="style-opt" data-piece="staunty">🪵 木雕</button>
+                <button class="style-opt" data-piece="cardinal">♛ 经典</button>
+              </div>
+            </div>
+
+            <div class="pop-section">
+              <div class="pop-title">棋盘配色</div>
+              <div class="swatch-row">
+                <button class="swatch-card active" data-board="duo">
+                  <span class="swatch-dot" style="--c1:#f7f9fb;--c2:#cddce8"></span>
+                  <span>雾蓝</span>
+                </button>
+                <button class="swatch-card" data-board="emerald">
+                  <span class="swatch-dot" style="--c1:#f1f6ea;--c2:#b4d597"></span>
+                  <span>翡翠</span>
+                </button>
+                <button class="swatch-card" data-board="walnut">
+                  <span class="swatch-dot" style="--c1:#f7ead4;--c2:#d1a377"></span>
+                  <span>原木</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pop-section">
+              <div class="pop-title">陪练与辅助</div>
+              <label class="pop-toggle">
+                <span>🛡️ 防白送子预警</span>
+                <span class="switch"><input type="checkbox" id="chkRiskWarning" checked /><span class="slider"></span></span>
+              </label>
+              <label class="pop-toggle">
+                <span>🎯 局内动态难度控盘 (DDA)</span>
+                <span class="switch"><input type="checkbox" id="chkDda" checked /><span class="slider"></span></span>
+              </label>
+              <div class="pop-select-wrap">
+                <span>🧠 AI 引擎</span>
+                <select id="selEngineMode">
+                  <option value="maia_allie">Maia-3 + Allie MCTS (NPU) + SF裁判</option>
+                  <option value="maia_sf">Maia-3 直觉 (1节点) + SF裁判</option>
+                  <option value="maia">纯 Maia-3 拟人神经网络</option>
+                  <option value="stockfish">Stockfish 19 限分模式</option>
+                  <option value="fallback">内置轻量教学引擎</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pop-footer" id="hwFootnote">硬件检测中...</div>
+          </div>
+        </div>
+
+        <button id="themeToggleBtn" class="icon-btn" title="切换明亮/深色主题">☀️</button>
+        <button id="soundToggleBtn" class="icon-btn" title="开关音效">🔊</button>
+      </div>
+    </header>
+
+    <!-- Main Focused Workspace -->
+    <main class="main-grid">
+      <!-- Left: Chessboard Stage -->
+      <section class="board-stage">
+        <!-- Top Player Bar -->
+        <div class="player-bar" id="topPlayerBar">
+          <div class="player-id">
+            <div class="mini-avatar" id="topAvatar"></div>
+            <div>
+              <div class="player-name" id="topName">奥斯卡 AI</div>
+              <div class="player-meta" id="topMeta">动态 Elo · 准备中</div>
+            </div>
+          </div>
+          <div class="captured-row" id="topCaptured"></div>
+        </div>
+
+        <!-- Eval Bar + Chessboard -->
+        <div class="board-row">
+          <div class="eval-bar-wrap" title="Stockfish 19 实时胜率评估">
+            <div class="eval-bar-black"></div>
+            <div class="eval-bar-white" id="evalBarWhite" style="height: 50%"></div>
+            <div class="eval-label top" id="evalLabel">0.0</div>
+          </div>
+
+          <div class="board-outer">
+            <div class="board-frame">
+              <div id="chessboard" class="chessboard" aria-label="国际象棋棋盘"></div>
+              <div id="animLayer" class="anim-layer" aria-hidden="true"></div>
+              <svg id="arrowOverlay" class="arrow-overlay" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+              <!-- Zero-CLS Floating Risk Pill Overlay -->
+              <div id="riskBanner" class="risk-float hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Player Bar -->
+        <div class="player-bar" id="bottomPlayerBar">
+          <div class="player-id">
+            <div class="mini-avatar" id="bottomAvatar"></div>
+            <div>
+              <div class="player-name" id="bottomName">你（初学者）</div>
+              <div class="player-meta" id="bottomMeta">Elo 800</div>
+            </div>
+          </div>
+          <div class="captured-row" id="bottomCaptured"></div>
+        </div>
+
+        <!-- Review Mode Control Dock (Hidden unless reviewing) -->
+        <div id="reviewDock" class="mode-dock review-dock hidden">
+          <div class="mode-dock-head">
+            <div class="mode-dock-title">
+              <span>🔍 逐手复盘</span>
+              <span id="reviewPlyBadge" class="mini-tag">0 / 0</span>
+              <span id="reviewLegend" class="review-legend">
+                <span class="leg-dot leg-green"></span>推荐走法
+                <span class="leg-dot leg-red"></span>对手反击
+              </span>
+            </div>
+            <button id="btnExitReview" class="btn btn-xs btn-ghost">✕ 退出复盘</button>
+          </div>
+          <svg id="reviewChart" viewBox="0 0 520 46" class="review-sparkline" title="点击任意点跳转到该步"></svg>
+          <div class="review-controls">
+            <button id="btnRevFirst" class="dock-btn" title="开局 (Home)">⏮</button>
+            <button id="btnRevPrev" class="dock-btn" title="上一步 (←)">◀ 上一步</button>
+            <button id="btnRevNext" class="dock-btn dock-primary" title="下一步 (→)">下一步 ▶</button>
+            <button id="btnRevLast" class="dock-btn" title="终局 (End)">⏭</button>
+            <button id="btnRevNextBlunder" class="dock-btn dock-accent" title="跳到下一个失误/漏着">⚠️ 下个漏着</button>
+            <button id="btnRevCompare" class="dock-btn" title="用 Stockfish 双线推演这一步的实战 vs 推荐走法">🔮 双线推演</button>
+            <button id="btnRevSandbox" class="dock-btn" title="从这一步进入自由沙盘，自己操控双方摆棋">🧪 自由摆棋</button>
+          </div>
+        </div>
+
+        <!-- Free Sandbox Mode Dock (Control Both Sides) -->
+        <div id="sandboxDock" class="mode-dock sandbox-dock hidden">
+          <div class="mode-dock-head">
+            <div class="mode-dock-title">
+              <span>🧪 自由推演（可操控双方）</span>
+              <span id="sandboxTurnBadge" class="mini-tag">轮到白方</span>
+            </div>
+            <button id="btnExitSandbox" class="btn btn-xs btn-ghost">✕ 退出沙盘</button>
+          </div>
+          <div id="sandboxTopLines" class="sandbox-lines"></div>
+          <div id="sandboxMovesStrip" class="compare-moves-strip"></div>
+          <div class="review-controls">
+            <button id="btnSbxFirst" class="dock-btn" title="回到推演起点">⏮ 起点</button>
+            <button id="btnSbxPrev" class="dock-btn" title="退一步 (←)">◀ 退一步</button>
+            <button id="btnSbxNext" class="dock-btn" title="进一步 (→)">进一步 ▶</button>
+            <button id="btnSbxStartPos" class="dock-btn" title="清空并从标准初始开局摆棋">♟ 初始开局</button>
+            <button id="btnSbxFlip" class="dock-btn" title="翻转棋盘">⇅ 翻转</button>
+          </div>
+        </div>
+
+        <!-- Dual-Line Stockfish Simulation Dock (Hidden unless comparing) -->
+        <div id="compareDock" class="mode-dock compare-dock hidden">
+          <div class="mode-dock-head">
+            <div class="mode-dock-title">
+              <span>🔮 Stockfish 双线推演对比</span>
+              <span id="comparePlyBadge" class="mini-tag">第 0 / 0 步</span>
+            </div>
+            <button id="btnExitCompare" class="btn btn-xs btn-ghost">✕ 退出推演</button>
+          </div>
+          <div class="compare-cards">
+            <button type="button" id="btnLineA" class="compare-line-card active">
+              <div class="cmp-card-top"><span class="cmp-tag cmp-tag-a">线路 A · 你的走法</span><strong id="cmpMoveALabel">-</strong></div>
+              <div class="cmp-card-stat" id="cmpStatA">胜率 --%</div>
+              <div class="cmp-card-reason" id="cmpReasonA"></div>
+            </button>
+            <button type="button" id="btnLineB" class="compare-line-card">
+              <div class="cmp-card-top"><span class="cmp-tag cmp-tag-b">线路 B · 引擎推荐</span><strong id="cmpMoveBLabel">-</strong></div>
+              <div class="cmp-card-stat" id="cmpStatB">胜率 --%</div>
+              <div class="cmp-card-reason" id="cmpReasonB"></div>
+            </button>
+          </div>
+          <div id="compareMovesStrip" class="compare-moves-strip"></div>
+          <div class="review-controls">
+            <button id="btnCmpFirst" class="dock-btn" title="起点">⏮</button>
+            <button id="btnCmpPrev" class="dock-btn" title="上一步">◀</button>
+            <button id="btnCmpPlay" class="dock-btn dock-accent" title="自动播放">▶ 自动播放</button>
+            <button id="btnCmpNext" class="dock-btn dock-primary" title="下一步">下一步 ▶</button>
+            <button id="btnCmpLast" class="dock-btn" title="结局">⏭</button>
+          </div>
+        </div>
+
+        <!-- Placement Match Status Dock (Hidden unless in placement match) -->
+        <div id="placementDock" class="mode-dock placement-dock hidden">
+          <div class="mode-dock-head">
+            <div class="mode-dock-title">
+              <span id="placementTitle">🎯 实战定级赛 · 第 0 步</span>
+              <span id="placementDiffBadge" class="mini-tag">实时探测约 600 Elo</span>
+            </div>
+            <button id="btnExitPlacement" class="btn btn-xs btn-ghost">✕ 退出定级</button>
+          </div>
+          <div class="placement-progress-bar">
+            <div id="placementProgressFill" class="placement-progress-fill" style="width:0%"></div>
+          </div>
+          <div class="review-controls">
+            <button id="btnPlacementFinishNow" class="dock-btn dock-primary" disabled>📊 满 12 步可提前结算（还差 12 步）</button>
+          </div>
+        </div>
+
+        <!-- Floating Capsule Action Dock -->
+        <div id="actionDock" class="action-dock">
+          <div class="dock-group">
+            <button id="btnUndo" class="dock-btn" title="悔棋 (快捷键 Z)">
+              <span>↩</span><span>悔棋</span>
+            </button>
+            <button id="btnHint" class="dock-btn dock-accent" title="教练提示 (快捷键 H)">
+              <span>💡</span><span>提示</span>
+            </button>
+            <button id="btnCompare" class="dock-btn" title="Stockfish 双线推演：对比我的走法 vs 提示走法">
+              <span>🔮</span><span>推演</span>
+            </button>
+            <button id="btnSandbox" class="dock-btn" title="自由沙盘：自己操控白黑双方随意摆棋推演">
+              <span>🧪</span><span>摆棋</span>
+            </button>
+            <button id="btnReviewCurrent" class="dock-btn" title="复盘当前或最近一局">
+              <span>🔍</span><span>复盘</span>
+            </button>
+            <button id="btnFlip" class="dock-btn" title="翻转棋盘 (快捷键 F)">
+              <span>⇅</span><span>翻转</span>
+            </button>
+          </div>
+
+          <div class="dock-group">
+            <button id="btnNewWhite" class="dock-btn dock-primary">♟ 新局(白)</button>
+            <button id="btnNewBlack" class="dock-btn">♚ 执黑</button>
+            <button id="btnResign" class="dock-btn dock-danger" title="认输">🏳</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Clean Two-Card Sidebar -->
+      <aside class="sidebar">
+        <!-- Card 1: Oscar Live Coach -->
+        <div id="coachCard" class="card coach-card accent-info">
+          <div class="coach-top-row">
+            <div class="coach-title-left">
+              <span class="coach-name">奥斯卡教练</span>
+              <span id="sfBadge" class="mini-tag hidden">Stockfish 19 裁判</span>
+            </div>
+            <span id="coachGradeBadge" class="grade-badge grade-info">准备就绪</span>
+          </div>
+
+          <div class="duo-dialogue">
+            <div id="coachFace" class="coach-face"></div>
+            <div class="speech-bubble-wrap">
+              <div id="coachBubble" class="coach-bubble">
+                你好！我是你的动态 Elo 国际象棋陪练。点击棋子后会自动标出安全走法和防送子预警，放轻松下第一局吧！
+              </div>
+              <div class="coach-meta-row">
+                <span id="ddaStatusText" class="dda-text">动态难度控盘已开启</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Allie Human-like Resign Offer -->
+          <div id="resignOfferBox" class="resign-offer-box hidden">
+            <div id="resignOfferText" class="resign-offer-text"></div>
+            <div class="resign-offer-actions">
+              <button id="btnAcceptResign" class="btn btn-primary">🏆 接受认输</button>
+              <button id="btnContinueMate" class="btn btn-secondary">⚔️ 继续练将杀</button>
+            </div>
+          </div>
+
+          <!-- Compact NPU / MCTS Telemetry Pill -->
+          <div id="maiaInsight" class="maia-insight hidden"></div>
+        </div>
+
+        <!-- Card 2: Unified Segmented Dashboard -->
+        <div class="card tabs-card">
+          <div class="segmented-tabs tabs-4">
+            <button class="tab-btn active" data-tab="growth">📈 成长</button>
+            <button class="tab-btn" data-tab="analytics">📊 画像</button>
+            <button class="tab-btn" data-tab="puzzles">🧩 闯关</button>
+            <button class="tab-btn" data-tab="moves">📝 棋谱</button>
+          </div>
+
+          <!-- Tab 1: Growth & Calibration -->
+          <div class="tab-pane active" id="tab-growth">
+            <div class="elo-hero">
+              <div class="hero-left">
+                <div class="hero-label">动态 ELO</div>
+                <div class="hero-value" id="statElo">800</div>
+              </div>
+              <div class="hero-kpis">
+                <div class="kpi-item"><span>最高</span><strong id="statPeak">800</strong></div>
+                <div class="kpi-item"><span>胜/和/负</span><strong id="statWld">0/0/0</strong></div>
+                <div class="kpi-item"><span>准确度</span><strong id="statAcc">100%</strong></div>
+              </div>
+            </div>
+
+            <div class="chart-wrap">
+              <div class="chart-head">
+                <span>成长轨迹</span>
+                <span class="chart-sub">近 25 局动态变化</span>
+              </div>
+              <svg id="eloChart" viewBox="0 0 340 120" class="elo-chart"></svg>
+            </div>
+
+            <div class="elo-slider-box">
+              <div class="slider-header">
+                <span>陪练难度校准</span>
+                <strong id="sliderEloVal" class="elo-pill">800 Elo</strong>
+              </div>
+              <input type="range" id="eloSlider" min="200" max="2200" step="50" value="800" />
+              <div class="slider-ticks">
+                <span>200 萌新</span>
+                <span>800 入门</span>
+                <span>1500 进阶</span>
+                <span>2200 高手</span>
+              </div>
+              <div class="slider-actions">
+                <span class="slider-hint">觉得太难或太简单？随时拖动校准</span>
+                <button id="btnApplyElo" class="btn btn-xs">应用并开新局</button>
+              </div>
+              <button id="btnStartPlacement" class="btn btn-placement btn-full">🎯 实战定级赛（1 局测初始 Elo）</button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Analytics / Strengths & Weaknesses -->
+          <div class="tab-pane" id="tab-analytics">
+            <div id="analyticsBody" class="analytics-body">
+              <div class="empty-tip">正在加载你的棋风与强弱项画像...</div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Puzzles -->
+          <div class="tab-pane" id="tab-puzzles">
+            <div class="puzzle-progress-row">
+              <span id="puzzleProgressText">已通关 0 / 12 关</span>
+              <div class="puzzle-progress-bar">
+                <div id="puzzleProgressFill" class="puzzle-progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div id="puzzleFilters" class="puzzle-filters">
+              <button class="filter-chip active" data-cat="all">全部</button>
+              <button class="filter-chip" data-cat="一步将杀">一步杀</button>
+              <button class="filter-chip" data-cat="战术训练">战术</button>
+              <button class="filter-chip" data-cat="开局入门">开局</button>
+              <button class="filter-chip" data-cat="残局基本功">残局</button>
+            </div>
+            <div id="puzzleList" class="puzzle-list"></div>
+          </div>
+
+          <!-- Tab 3: Move Log -->
+          <div class="tab-pane" id="tab-moves">
+            <div id="moveList" class="move-list">
+              <div class="empty-tip">走下第一步后，这里会记录棋谱和每步的 Stockfish 评级。</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <!-- Promotion Modal -->
+  <div id="promoModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title">🎉 兵冲到底线啦！选择升变棋子</div>
+      <div class="promo-options" id="promoOptions"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="resultModal" class="modal-backdrop hidden">
+    <div class="modal-card result-card">
+      <div id="resultEmoji" class="result-emoji">🏆</div>
+      <h2 id="resultTitle">对局结束</h2>
+      <p id="resultReason" class="result-reason"></p>
+      <div id="resultEloChange" class="result-elo-change"></div>
+      <div class="result-actions">
+        <button id="btnModalNew" class="btn btn-primary">再来一局</button>
+        <button id="btnModalClose" class="btn btn-secondary">🔍 深度复盘本局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Placement Elo Test Result Modal -->
+  <div id="placementModal" class="modal-backdrop hidden">
+    <div class="modal-card result-card placement-result-card">
+      <div class="result-emoji">🎯</div>
+      <h2>初始 Elo 定级完成！</h2>
+      <div id="placementResultElo" class="placement-elo-big">1000 Elo</div>
+      <div id="placementResultTier" class="placement-tier-pill">业余初阶</div>
+      <p id="placementResultSummary" class="result-reason"></p>
+      <div id="placementBreakdown" class="placement-breakdown"></div>
+      <div class="result-actions">
+        <button id="btnApplyPlacementElo" class="btn btn-primary">应用此 Elo 并开始陪练</button>
+        <button id="btnClosePlacementModal" class="btn btn-secondary">暂不修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compare Setup Modal -->
+  <div id="compareSetupModal" class="modal-backdrop hidden">
+    <div class="modal-card compare-setup-card">
+      <div class="modal-title">🔮 Stockfish 双线推演对比</div>
+      <p class="cmp-setup-sub">双方均由全强度 Stockfish 向下演进，看看走 A 和走 B 的结局到底差在哪！</p>
+      <div id="cmpQuickLastWrap" class="hidden" style="margin-bottom:12px;">
+        <button id="btnCmpQuickLast" class="btn btn-placement btn-full">⚡ 一键对比上一步</button>
+      </div>
+      <div class="cmp-form">
+        <label class="cmp-field">
+          <span>🅰️ 你想走的招法 A</span>
+          <select id="selCmpMoveA"></select>
+        </label>
+        <label class="cmp-field">
+          <span>🅱️ 对比招法 B（默认 Stockfish 最优）</span>
+          <select id="selCmpMoveB"></select>
+        </label>
+        <label class="cmp-field">
+          <span>🛑 胜率跌破多少时提前结束推演</span>
+          <select id="selCmpMinWp">
+            <option value="0.10">低于 10%（彻底绝望才停）</option>
+            <option value="0.15" selected>低于 15%（推荐）</option>
+            <option value="0.20">低于 20%（明显劣势即停）</option>
+            <option value="0.25">低于 25%（较早停止）</option>
+          </select>
+        </label>
+      </div>
+      <div class="result-actions" style="margin-top:16px;">
+        <button id="btnRunCompare" class="btn btn-primary">🔮 开始双线推演</button>
+        <button id="btnCancelCompare" class="btn btn-secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/pieces.js?v=14"></script>
+  <script src="/static/app.js?v=14"></script>
+</body>
+</html>

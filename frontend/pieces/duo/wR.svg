@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <ellipse cx="50" cy="90" rx="31" ry="5.5" fill="#0F172A" fill-opacity="0.16"/>
+  <!-- Base 3D lip -->
+  <rect x="20" y="76" width="60" height="12" rx="6" fill="#CFDCE7" stroke="#A9BBCB" stroke-width="3.5"/>
+  <!-- Tower body -->
+  <path d="M28 76 L32 42 L68 42 L72 76 Z" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M52 44 L66.5 44 L70 74.5 L52 74.5 Z" fill="#E2ECF4" opacity="0.65"/>
+  <!-- Arch window detail -->
+  <path d="M44 74 L44 61 A6 6 0 0 1 56 61 L56 74 Z" fill="#94A7B8" opacity="0.45"/>
+  <!-- Battlement crown (chunky rounded) -->
+  <path d="M24 22 C24 19.5 26 18 28.5 18 L34.5 18 C37 18 39 19.5 39 22 L39 28 L43.5 28 L43.5 22 C43.5 19.5 45.5 18 48 18 L52 18 C54.5 18 56.5 19.5 56.5 22 L56.5 28 L61 28 L61 22 C61 19.5 63 18 65.5 18 L71.5 18 C74 18 76 19.5 76 22 L76 38 C76 41.5 73 44 69.5 44 L30.5 44 C27 44 24 41.5 24 38 Z" fill="#FFFFFF" stroke="#A9BBCB" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Top highlight -->
+  <rect x="28" y="34" width="44" height="5" rx="2.5" fill="#E2ECF4" opacity="0.7"/>
+</svg>

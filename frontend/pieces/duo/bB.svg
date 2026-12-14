@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <ellipse cx="50" cy="90" rx="31" ry="5.5" fill="#0F172A" fill-opacity="0.16"/>
+  <!-- Base 3D lip -->
+  <rect x="21" y="76" width="58" height="12" rx="6" fill="#2B3640" stroke="#242D36" stroke-width="3.5"/>
+  <!-- Lower robe -->
+  <path d="M30 76 C32 63 37 56 40 53 L60 53 C63 56 68 63 70 76 Z" fill="#465564" stroke="#242D36" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M51 54 L59 54 C62 57 66 64 68 74.5 L51 74.5 Z" fill="#333F4B" opacity="0.65"/>
+  <!-- Collar ring -->
+  <rect x="33" y="48" width="34" height="9" rx="4.5" fill="#465564" stroke="#242D36" stroke-width="3.5"/>
+  <!-- Teardrop mitre head -->
+  <path d="M50 18 C64 25 69 38 62 49 L38 49 C31 38 36 25 50 18 Z" fill="#465564" stroke="#242D36" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M50 20 C62 26 66 38 60.5 47.5 L50 47.5 Z" fill="#333F4B" opacity="0.65"/>
+  <!-- Iconic diagonal mitre cut -->
+  <path d="M52 29 L60 37" stroke="#242D36" stroke-width="3.8" stroke-linecap="round"/>
+  <!-- Top rounded orb -->
+  <circle cx="50" cy="14" r="6" fill="#465564" stroke="#242D36" stroke-width="3.5"/>
+</svg>
