@@ -98,25 +98,44 @@ class StockfishEngine:
         board: chess.Board,
         multipv: int = 3,
         time_limit: float = 0.08,
+        *,
+        depth: int | None = None,
+        nodes: int | None = None,
+        deterministic: bool = False,
     ) -> StockfishEval | None:
         if not self.available or self._engine is None or board.is_game_over():
             return None
+
+        if depth is not None:
+            limit = chess.engine.Limit(depth=int(depth))
+        elif nodes is not None:
+            limit = chess.engine.Limit(nodes=int(nodes))
+        else:
+            limit = chess.engine.Limit(time=time_limit)
 
         with self._lock:
             try:
                 # Ensure full strength for accurate coaching & analysis
                 self._engine.configure({"UCI_LimitStrength": False, "Skill Level": 20})
+                if deterministic:
+                    self._engine.configure({"Threads": 1})
                 t0 = time.perf_counter()
                 legal_count = board.legal_moves.count()
                 k = max(1, min(multipv, legal_count))
                 infos = self._engine.analyse(
                     board,
-                    chess.engine.Limit(time=time_limit),
+                    limit,
                     multipv=k,
                 )
                 latency_ms = (time.perf_counter() - t0) * 1000.0
             except Exception:
                 return None
+            finally:
+                if deterministic:
+                    try:
+                        self._engine.configure({"Threads": self._threads})
+                    except Exception:
+                        pass
 
         if isinstance(infos, dict):
             infos = [infos]
@@ -157,6 +176,20 @@ class StockfishEngine:
             latency_ms=round(latency_ms, 2),
             pv=best_pv,
             top_pvs=top_pvs,
+        )
+
+    def analyze_hint(
+        self,
+        board: chess.Board,
+        multipv: int = 3,
+        nodes: int = 250_000,
+    ) -> StockfishEval | None:
+        """Deterministic, fixed-node hint search (single-threaded for reproducibility)."""
+        return self.analyze(
+            board,
+            multipv=multipv,
+            nodes=nodes,
+            deterministic=True,
         )
 
     def evaluate_position_cp(self, board: chess.Board, time_limit: float = 0.06) -> tuple[int, int | None]:

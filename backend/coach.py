@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +25,8 @@ PIECE_NAMES_ZH = {
 }
 
 CENTER_SQUARES = {chess.E4, chess.D4, chess.E5, chess.D5}
+HINT_NODES = 250_000
+_HINT_CACHE: dict[tuple[Any, ...], dict[str, Any]] = {}
 
 
 def piece_name(piece_type: int | None) -> str:
@@ -512,6 +515,31 @@ def _explain_move_reasons(
     return f"推荐走 {san}（{from_name} → {to_name}）：{'；'.join(reasons[:2])}。{uniq_note}"
 
 
+def _hint_cache_key(
+    board: chess.Board,
+    player_elo: int,
+    maia: Maia3OnnxEngine | None,
+    stockfish: StockfishEngine | None,
+) -> tuple[Any, ...]:
+    maia_key = None
+    if maia is not None and getattr(maia, "available", False):
+        maia_key = (
+            getattr(maia, "model_name", None),
+            getattr(maia, "backend", None),
+            bool(getattr(maia, "_has_history_input", False)),
+        )
+    sf_key = None
+    if stockfish is not None and getattr(stockfish, "available", False):
+        sf_key = getattr(stockfish, "version_name", None)
+    return (
+        board.fen(),
+        int(player_elo),
+        tuple(m.uci() for m in board.move_stack[-8:]),
+        maia_key,
+        sf_key,
+    )
+
+
 def get_coach_hint(
     board: chess.Board,
     player_elo: int,
@@ -519,7 +547,18 @@ def get_coach_hint(
     stockfish: StockfishEngine | None = None,
 ) -> dict[str, Any]:
     """Generate a beginner-friendly recommended move backed by Stockfish 19 + Maia-3 human intuition."""
-    sf_eval = stockfish.analyze(board, multipv=3, time_limit=0.10) if (stockfish and stockfish.available) else None
+    cache_key = _hint_cache_key(board, player_elo, maia, stockfish)
+    cached = _HINT_CACHE.get(cache_key)
+    if cached is not None:
+        return copy.deepcopy(cached)
+
+    sf_eval = None
+    if stockfish and stockfish.available:
+        analyze_hint = getattr(stockfish, "analyze_hint", None)
+        if callable(analyze_hint):
+            sf_eval = analyze_hint(board, multipv=3, nodes=HINT_NODES)
+        else:
+            sf_eval = stockfish.analyze(board, multipv=3, time_limit=0.10)
     mate_note = ""
 
     if sf_eval is not None and sf_eval.top_moves:
@@ -560,7 +599,7 @@ def get_coach_hint(
     reason = _explain_move_reasons(board, chosen_move, mate_note, second_gap_cp)
     san = board.san(chosen_move)
 
-    return {
+    result = {
         "uci": chosen_move.uci(),
         "san": san,
         "from": chess.square_name(chosen_move.from_square),
@@ -569,6 +608,10 @@ def get_coach_hint(
         "pv_text": pv_text,
         "pv_steps": pv_steps,
     }
+    if len(_HINT_CACHE) >= 128:
+        _HINT_CACHE.clear()
+    _HINT_CACHE[cache_key] = copy.deepcopy(result)
+    return result
 
 
 def compute_adaptive_ai_elo(
