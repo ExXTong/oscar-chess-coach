@@ -8,7 +8,7 @@ from typing import Any
 import chess
 import numpy as np
 
-from .maia_engine import Maia3OnnxEngine, _mirror_move, _move_to_index, encode_board
+from .maia_engine import Maia3OnnxEngine, _mirror_move, _move_to_index
 
 
 @dataclass
@@ -56,16 +56,11 @@ def _evaluate_maia_raw(
 
     clamped_self = max(600, min(2600, int(self_elo)))
     clamped_oppo = max(600, min(2600, int(oppo_elo)))
-    tokens, _ = encode_board(board)
     is_black = board.turn == chess.BLACK
 
     logits_move, logits_value = maia.session.run(
         None,
-        {
-            "tokens": tokens,
-            "elo_self": np.array([float(clamped_self)], dtype=np.float32),
-            "elo_oppo": np.array([float(clamped_oppo)], dtype=np.float32),
-        },
+        maia.build_feeds(board, clamped_self, clamped_oppo),
     )
 
     mv_logits = logits_move[0]

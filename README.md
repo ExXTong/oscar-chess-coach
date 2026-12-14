@@ -101,6 +101,20 @@ python scripts/benchmark.py --json benchmark.json  # 固定 benchmarks/positions
 
 `scripts/audit_content.py` 在未安装 Stockfish 时会跳过引擎检查，只做 FEN/合法着法/答案静态检查；`scripts/benchmark.py` 的 20 个测试局面位于 `benchmarks/positions.json`。
 
+### 历史输入与校准实验
+
+- 可选历史输入：把官方 `maia3-79m.fp16.history.onnx` 放到 `models/`，或用 `OSCAR_MAIA_MODEL=/path/to/model.onnx` 指定模型；`Maia3OnnxEngine` 会自动检测 `history` 输入并按“旧→新、各自走子方 perspective”编码最近 8 个局面。
+- 校准实验脚本会从 PGN/JSONL 中提取真人局面，统计策略头 NLL/Top-1，并按 Elo 段拟合温度：
+
+```bash
+python scripts/experiment_calibration.py \
+  --pgn your_lichess_games.pgn --skip-plies 10 \
+  --model models/maia3-79m.fp16.history.onnx \
+  --json calibration-report.json
+```
+
+JSONL 每行至少包含 `fen`、`move_uci` 或 `move_san`，可选 `elo_self` / `elo_oppo` / `history_fens`。该脚本评估的是策略头的温度校准；搜索 Q 混合（`alpha/beta`）与目标 Elo 自对弈强度偏差需要单独的 match 实验。
+
 ---
 
 ## 致谢

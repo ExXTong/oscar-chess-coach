@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,21 +62,84 @@ def encode_board(board: chess.Board) -> tuple[np.ndarray, chess.Board]:
     return tokens, canonical
 
 
+def _encode_history_boards(boards: list[chess.Board], slots: int) -> np.ndarray:
+    if slots <= 0:
+        raise ValueError("slots must be positive")
+    boards = list(boards[-slots:])
+    if not boards:
+        raise ValueError("history must contain at least one position")
+    while len(boards) < slots:
+        boards.insert(0, boards[0].copy())
+
+    history = np.zeros((1, 64, 12 * slots), dtype=np.float32)
+    for i, hist_board in enumerate(boards):
+        tokens, _ = encode_board(hist_board)
+        history[:, :, 12 * i : 12 * (i + 1)] = tokens
+    return history
+
+
+def encode_history(board: chess.Board, slots: int = 8) -> np.ndarray:
+    """
+    Encode the last `slots` positions (oldest first, current last) for the
+    Maia-3 history-input ONNX variant.
+
+    Contract (from bqrio/maia3-onnx):
+      history float32 [batch, 64, 12 * slots]
+      - slot order: oldest first, current position last
+      - channels 12*(slots-1):12*slots hold the current board tokens
+      - each slot is tokenized by its own side to move (not mirrored to the
+        current mover); short games are padded at the front with the earliest
+        position.
+    """
+    boards_rev: list[chess.Board] = []
+    b = board.copy(stack=True)
+    for _ in range(slots):
+        boards_rev.append(b.copy(stack=False))
+        if not b.move_stack:
+            break
+        b.pop()
+    boards = list(reversed(boards_rev))
+    return _encode_history_boards(boards, slots)
+
+
+def encode_history_fens(fens: list[str], slots: int = 8) -> np.ndarray:
+    """Encode history from FEN strings ordered oldest -> newest."""
+    boards = [chess.Board(fen) for fen in fens]
+    return _encode_history_boards(boards, slots)
+
+
 class Maia3OnnxEngine:
-    def __init__(self, prefer_npu: bool = True) -> None:
+    def __init__(
+        self,
+        prefer_npu: bool = True,
+        model_path: Path | str | None = None,
+    ) -> None:
         self.session: Any = None
         self.backend: str = "unavailable"
         self.model_name: str = "none"
         self.npu_note: str = ""
         self.available: bool = False
-        self._load(prefer_npu=prefer_npu)
+        self.input_names: set[str] = set()
+        self._has_history_input = False
+        self._load(prefer_npu=prefer_npu, model_path=model_path)
 
-    def _find_model(self) -> Path | None:
+    def _find_model(self, model_path: Path | str | None = None) -> Path | None:
+        if model_path is not None:
+            p = Path(model_path).expanduser()
+            return p if p.exists() else None
+        env_model = os.environ.get("OSCAR_MAIA_MODEL")
+        if env_model:
+            p = Path(env_model).expanduser()
+            if p.exists():
+                return p
         if not MODELS_DIR.exists():
             return None
-        # Prefer our pure-4D NPU-ready Maia-3 ONNX (79M -> 23M -> 5M)
+        # Prefer our pure-4D NPU-ready Maia-3 ONNX (79M -> 23M -> 5M),
+        # and accept the official history-input 79M export when present.
         for name in (
             "maia3-79m.npu4d.onnx",
+            "maia3-79m.fp16.history.onnx",
+            "maia3-79m.history.npu4d.onnx",
             "maia3-23m.npu4d.onnx",
             "maia3-5m.npu4d.onnx",
             "maia3-5m.fp32.qnn.onnx",
@@ -94,8 +158,22 @@ class Maia3OnnxEngine:
             return p
         return None
 
-    def _load(self, prefer_npu: bool = True) -> None:
-        model_path = self._find_model()
+    def _init_session_info(self) -> None:
+        self.input_names = (
+            {i.name for i in self.session.get_inputs()} if self.session is not None else set()
+        )
+        self._has_history_input = "history" in self.input_names
+
+    def _load(
+        self,
+        prefer_npu: bool = True,
+        model_path: Path | str | None = None,
+    ) -> None:
+        resolved_path = self._find_model(model_path)
+        if model_path is not None and resolved_path is None:
+            self.npu_note = f"指定的模型文件不存在: {model_path}"
+            return
+        model_path = resolved_path
         if model_path is None:
             self.npu_note = "未找到 ONNX 模型文件，当前使用内置自适应教学引擎"
             return
@@ -142,16 +220,17 @@ class Maia3OnnxEngine:
                         },
                     )
                     self.session = ort.InferenceSession(str(model_path), sess_options=so)
+                    self._init_session_info()
                     # Warmup once to confirm execution works cleanly
                     dummy = np.zeros((1, 64, 12), dtype=np.float32)
-                    self.session.run(
-                        None,
-                        {
-                            "tokens": dummy,
-                            "elo_self": np.array([1200.0], dtype=np.float32),
-                            "elo_oppo": np.array([1200.0], dtype=np.float32),
-                        },
-                    )
+                    dummy_feeds = {
+                        "tokens": dummy,
+                        "elo_self": np.array([1200.0], dtype=np.float32),
+                        "elo_oppo": np.array([1200.0], dtype=np.float32),
+                    }
+                    if self._has_history_input:
+                        dummy_feeds["history"] = encode_history(chess.Board())
+                    self.session.run(None, dummy_feeds)
                     self.backend = "Qualcomm Hexagon NPU (QNN)"
                     self.npu_note = "已启用高通 Hexagon NPU 加速"
                     self.available = True
@@ -170,13 +249,35 @@ class Maia3OnnxEngine:
                 sess_options=so,
                 providers=["CPUExecutionProvider"],
             )
-            self.backend = "ONNX CPU (ARM64 Oryon)"
+            self._init_session_info()
+            self.backend = "ONNX CPU"
             if not self.npu_note:
-                self.npu_note = "运行于 ARM64 CPU（单步约 20ms）"
+                self.npu_note = "运行于 CPU（单步约 20ms）"
             self.available = True
         except Exception as exc:
             self.npu_note = f"ONNX 加载失败: {exc}"
             self.available = False
+
+    def build_feeds(
+        self,
+        board: chess.Board,
+        self_elo: float | int,
+        oppo_elo: float | int,
+        history_fens: list[str] | None = None,
+    ) -> dict[str, np.ndarray]:
+        tokens, _ = encode_board(board)
+        feeds: dict[str, np.ndarray] = {
+            "tokens": tokens,
+            "elo_self": np.array([float(self_elo)], dtype=np.float32),
+            "elo_oppo": np.array([float(oppo_elo)], dtype=np.float32),
+        }
+        if self._has_history_input:
+            feeds["history"] = (
+                encode_history_fens(history_fens)
+                if history_fens
+                else encode_history(board)
+            )
+        return feeds
 
     def predict(
         self,
@@ -200,17 +301,12 @@ class Maia3OnnxEngine:
         clamped_self = max(600, target_elo)
         clamped_oppo = max(600, min(2600, int(oppo_elo)))
 
-        tokens, canonical = encode_board(board)
         is_black = board.turn == chess.BLACK
 
         t0 = time.perf_counter()
         logits_move, logits_value = self.session.run(
             None,
-            {
-                "tokens": tokens,
-                "elo_self": np.array([float(clamped_self)], dtype=np.float32),
-                "elo_oppo": np.array([float(clamped_oppo)], dtype=np.float32),
-            },
+            self.build_feeds(board, clamped_self, clamped_oppo),
         )
         latency_ms = (time.perf_counter() - t0) * 1000.0
 
