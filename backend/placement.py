@@ -70,7 +70,7 @@ PLACEMENT_QUESTIONS: list[dict[str, Any]] = [
         "category": "防守意识",
         "fen": "2r3k1/pp3ppp/8/3Q4/7P/6P1/Pq2PN2/R2K1B1R w - - 1 22",
         "prompt": "白先。你子力占优，但千万别贪攻（走 Qd7 会遭 Qxa1+ 被反杀！），找出稳妥防守并保持胜势的好棋。",
-        "explanation_zh": "走 Nd3（攻击黑后并护住 a1）或 Ke1（避开将军并连接后方）都能化解黑方反击，稳稳拿下胜局。",
+        "explanation_zh": "走 Ke1（最佳，若黑 Qxa1+ 可 Nd1 垫将）或 Nd3（先手攻击黑后，Qxa1+ 后 Kd2 仍保持胜势）都能化解黑方反击，稳稳拿下胜局。",
     },
     {
         "id": "pt_8",

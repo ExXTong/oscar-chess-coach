@@ -15,34 +15,20 @@ import onnxruntime as ort
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT / "models"
+POSITIONS_FILE = ROOT / "benchmarks" / "positions.json"
 sys.path.insert(0, str(ROOT))
 
 from backend.maia_engine import _mirror_move, _move_to_index, encode_board
 from backend.stockfish_engine import _find_stockfish_bin
 
-# 20 representative positions across opening, middlegame, endgame & tactics (900..2100 Elo)
-TEST_FENS: list[tuple[str, int]] = [
-    ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 1200),
-    ("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", 1500),
-    ("r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7", 1800),
-    ("r2q1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 3 9", 2000),
-    ("2r3k1/pp3ppp/8/3Q4/7P/6P1/Pq2PN2/R2K1B1R w - - 1 22", 1200),
-    ("r4rk1/ppp2Npp/8/8/8/1Q6/PPP2PPP/6K1 w - - 0 1", 1600),
-    ("5rk1/ppp2ppp/8/3q4/8/3B4/PPP2PPP/3R2K1 w - - 0 1", 1400),
-    ("8/5ppp/8/5PPP/8/8/1k6/6K1 w - - 0 1", 1800),
-    ("r3k2r/ppp2ppp/2n1bn2/3qp3/3P4/2P2N2/PP3PPP/RNBQKB1R w KQkq - 0 7", 1000),
-    ("r1bqkbnr/pp1ppppp/2n5/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", 1500),
-    ("rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4", 1600),
-    ("r2qk2r/ppp1bppp/2n1bn2/3pp3/4P3/1NN1B3/PPP1BPPP/R2QK2R w KQkq - 6 8", 1400),
-    ("2r2rk1/1bqn1ppp/p2bpn2/1p6/3P4/1BN1PN2/PP3PPP/R1BQR1K1 w - - 0 13", 2100),
-    ("r1b2rk1/pp1n1ppp/2pbpn2/q7/2PP4/2N1PN2/PP2BPPP/R1BQ1RK1 w - - 2 9", 1700),
-    ("4r1k1/pp3ppp/2p5/3p4/3Pn3/2P1PN2/PP3PPP/4R1K1 b - - 0 20", 1500),
-    ("6k1/5ppp/4p3/3pP3/3P4/4K3/5PPP/8 w - - 0 35", 1600),
-    ("r4rk1/1pp2ppp/p1np1q2/4p3/2B1P3/2NP1Q2/PPP2PPP/R4RK1 b - - 0 11", 1300),
-    ("r1b1k2r/pppp1ppp/2n2n2/2b1p1B1/2B1P3/3P1N2/PPP2PPP/RN1QK2R b KQkq - 0 5", 900),
-    ("3r2k1/pp3ppp/2n1b3/2p5/4P3/2N2N2/PPP2PPP/3R2K1 w - - 0 16", 1500),
-    ("r2q1rk1/ppp2ppp/2n5/3p4/3P4/2PB1N2/PP3PPP/R2Q1RK1 w - - 0 10", 1600),
-]
+
+def load_positions() -> list[tuple[str, int]]:
+    raw = json.loads(POSITIONS_FILE.read_text(encoding="utf-8"))
+    positions = raw.get("positions", raw) if isinstance(raw, dict) else raw
+    return [(item["fen"], int(item.get("elo", 1500))) for item in positions]
+
+
+TEST_FENS: list[tuple[str, int]] = load_positions()
 
 
 def _eval_outputs(sess: ort.InferenceSession, board: chess.Board, elo: int):
@@ -172,11 +158,27 @@ def _run_single(kind: str, model_file: str, param: str) -> dict:
     }
 
 
-def run_all() -> None:
+def run_all(json_path: str | None = None) -> None:
     try:
         qnn_ver = importlib.metadata.version("onnxruntime-qnn")
     except Exception:
         qnn_ver = "not-installed"
+    env = {
+        "python": platform.python_version(),
+        "os": platform.platform(),
+        "arch": platform.machine(),
+        "onnxruntime": ort.__version__,
+        "onnxruntime_qnn": qnn_ver,
+        "warmup": 5,
+        "iters": 40,
+        "positions": len(TEST_FENS),
+    }
+    report: dict = {
+        "environment": env,
+        "positions_file": str(POSITIONS_FILE.relative_to(ROOT)),
+        "results": [],
+        "stockfish": [],
+    }
     print(
         f"ENV: Python={platform.python_version()} | OS={platform.platform()} | "
         f"Arch={platform.machine()} | ORT={ort.__version__} | ORT-QNN={qnn_ver}",
@@ -217,7 +219,9 @@ def run_all() -> None:
                 r = json.loads(lines[-1])
                 if "error" in r:
                     print(f"[{kind.upper()} {model}] {r['error']}", flush=True)
+                    report["results"].append({"kind": kind, "model": model, "param": param, "error": r["error"]})
                 else:
+                    report["results"].append({"kind": kind, "model": model, "param": param, **r})
                     l_err = f"{r['max_logit_err']:.4f}" if r["max_logit_err"] is not None else "N/A"
                     w_err = f"{r['max_wp_err']:.4f}" if r["max_wp_err"] is not None else "N/A"
                     print(
@@ -229,6 +233,7 @@ def run_all() -> None:
             err_tail = (proc.stderr or proc.stdout or "").strip().splitlines()
             msg = err_tail[-1] if err_tail else f"exit code {proc.returncode}"
             print(f"[{kind.upper()} {model}] FAILED: {msg}", flush=True)
+            report["results"].append({"kind": kind, "model": model, "param": param, "error": msg})
 
     sf_bin = _find_stockfish_bin()
     if sf_bin is not None:
@@ -246,8 +251,23 @@ def run_all() -> None:
                 depth = info.get("depth", 0)
                 score = info.get("score")
                 print(f"Stockfish ({threads}T): depth={depth}, nodes={nodes:,}, nps={nps:,}/s, score={score}", flush=True)
+                report["stockfish"].append(
+                    {
+                        "threads": threads,
+                        "depth": depth,
+                        "nodes": nodes,
+                        "nps": nps,
+                        "score": str(score),
+                    }
+                )
             finally:
                 eng.quit()
+
+    if json_path:
+        out = Path(json_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"\n[JSON] report written to {out}", flush=True)
 
 
 if __name__ == "__main__":
@@ -258,4 +278,11 @@ if __name__ == "__main__":
             res = {"error": f"{type(e).__name__}: {e}"}
         print(json.dumps(res, ensure_ascii=False), flush=True)
     else:
-        run_all()
+        json_path = None
+        args = sys.argv[1:]
+        if "--json" in args:
+            idx = args.index("--json")
+            if idx + 1 >= len(args):
+                raise SystemExit("Usage: python scripts/benchmark.py [--json OUTPUT.json]")
+            json_path = args[idx + 1]
+        run_all(json_path=json_path)

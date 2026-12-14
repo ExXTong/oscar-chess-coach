@@ -17,9 +17,13 @@ ENGINES_DIR = ROOT / "engines" / "stockfish"
 API_URL = "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest"
 
 
-def _pick_asset(assets: list[dict]) -> dict | None:
-    sys_name = sys.platform
-    arch = platform.machine().lower()
+def _pick_asset(
+    assets: list[dict],
+    sys_name: str | None = None,
+    arch: str | None = None,
+) -> dict | None:
+    sys_name = sys_name or sys.platform
+    arch = (arch or platform.machine()).lower()
     is_arm64 = any(k in arch for k in ("arm64", "aarch64", "armv8"))
     is_x86_64 = any(k in arch for k in ("x86_64", "amd64", "x64"))
     is_riscv64 = "riscv64" in arch
@@ -52,10 +56,12 @@ def _pick_asset(assets: list[dict]) -> dict | None:
             return a
 
     # macOS ships a single universal build; other platforms must match an
-    # explicit architecture (or be a clearly labelled universal build).
-    for a in pool:
-        if "universal" in a["name"].lower():
-            return a
+    # explicit architecture, otherwise we could silently download the wrong
+    # binary (e.g. Windows arm64 on x86_64).
+    if sys_name == "darwin":
+        for a in pool:
+            if "universal" in a["name"].lower():
+                return a
     return None
 
 

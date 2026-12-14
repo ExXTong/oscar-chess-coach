@@ -90,6 +90,19 @@ uvicorn backend.server:app --host 127.0.0.1 --port 8765
 
 ---
 
+## 开发与验证
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q                      # 单元测试
+python scripts/audit_content.py          # 用 Stockfish 校验题库/定级题与解说
+python scripts/benchmark.py --json benchmark.json  # 固定 benchmarks/positions.json，输出 JSON 报告
+```
+
+`scripts/audit_content.py` 在未安装 Stockfish 时会跳过引擎检查，只做 FEN/合法着法/答案静态检查；`scripts/benchmark.py` 的 20 个测试局面位于 `benchmarks/positions.json`。
+
+---
+
 ## 致谢
 
 * [Maia Chess / Maia-3](https://maiachess.com/) & [bqrio/maia3-onnx](https://huggingface.co/bqrio/maia3-onnx)
