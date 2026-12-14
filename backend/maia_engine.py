@@ -137,9 +137,9 @@ class Maia3OnnxEngine:
         # Prefer our pure-4D NPU-ready Maia-3 ONNX (79M -> 23M -> 5M),
         # and accept the official history-input 79M export when present.
         for name in (
-            "maia3-79m.npu4d.onnx",
-            "maia3-79m.fp16.history.onnx",
             "maia3-79m.history.npu4d.onnx",
+            "maia3-79m.fp16.history.onnx",
+            "maia3-79m.npu4d.onnx",
             "maia3-23m.npu4d.onnx",
             "maia3-5m.npu4d.onnx",
             "maia3-5m.fp32.qnn.onnx",

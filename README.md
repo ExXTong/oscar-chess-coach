@@ -69,6 +69,8 @@ pip install -r requirements.txt
 python scripts/setup.py maia3-23m
 # 其他档位：
 # python scripts/setup.py maia3-79m
+# 可选：带 8 步历史输入的 79M 实验版（官方 history ONNX + 4D 图手术）
+# python scripts/setup.py maia3-79m-history
 # python scripts/setup.py maia3-5m
 ```
 
@@ -103,7 +105,7 @@ python scripts/benchmark.py --json benchmark.json  # 固定 benchmarks/positions
 
 ### 历史输入与校准实验
 
-- 可选历史输入：把官方 `maia3-79m.fp16.history.onnx` 放到 `models/`，或用 `OSCAR_MAIA_MODEL=/path/to/model.onnx` 指定模型；`Maia3OnnxEngine` 会自动检测 `history` 输入并按“旧→新、各自走子方 perspective”编码最近 8 个局面。
+- 可选历史输入：运行 `python scripts/setup.py maia3-79m-history` 可生成 `maia3-79m.history.npu4d.onnx`；也可以把官方 `maia3-79m.fp16.history.onnx` 放到 `models/`，或用 `OSCAR_MAIA_MODEL=/path/to/model.onnx` 指定模型。`Maia3OnnxEngine` 会自动检测 `history` 输入并按“旧→新、各自走子方 perspective”编码最近 8 个局面；检测到历史模型时会优先使用。
 - 校准实验脚本会从 PGN/JSONL 中提取真人局面，统计策略头 NLL/Top-1，并按 Elo 段拟合温度：
 
 ```bash

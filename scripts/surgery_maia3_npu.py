@@ -37,9 +37,9 @@ def surgery_maia3(src: Path, dst: Path) -> None:
             init_map[name] = t
         return name
 
-    def add_const_f32(name: str, val: float) -> str:
+    def add_const_float(name: str, val: float, dtype: np.dtype) -> str:
         if name not in init_map:
-            t = numpy_helper.from_array(np.array(val, dtype=np.float32), name=name)
+            t = numpy_helper.from_array(np.array(val, dtype=dtype), name=name)
             graph.initializer.append(t)
             init_map[name] = t
         return name
@@ -52,6 +52,7 @@ def surgery_maia3(src: Path, dst: Path) -> None:
     first_mha = [n for n in graph.node if first_prefix in n.name]
     w_qkv_0 = [n.input[1] for n in first_mha if n.name == first_prefix + "MatMul"][0]
     d_model = int(init_map[w_qkv_0].dims[0])
+    act_dtype = numpy_helper.to_array(init_map[w_qkv_0]).dtype
     mul_node = [n for n in first_mha if n.name == first_prefix + "Mul"][0]
     num_heads = int(numpy_helper.to_array(init_map[mul_node.input[1]]).item())
     head_dim = d_model // num_heads
@@ -60,7 +61,11 @@ def surgery_maia3(src: Path, dst: Path) -> None:
     c_shape_4d = add_const_i64("npu4d_shape_1_64_h_d", [1, 64, num_heads, head_dim])
     c_shape_gab = add_const_i64("npu4d_shape_1_h_64_64", [1, num_heads, 64, 64])
     c_shape_out = add_const_i64("npu4d_shape_1_64_d", [1, 64, d_model])
-    c_scale = add_const_f32("npu4d_attn_scale", 1.0 / math.sqrt(float(head_dim)))
+    c_scale = add_const_float(
+        "npu4d_attn_scale",
+        1.0 / math.sqrt(float(head_dim)),
+        act_dtype,
+    )
 
     # Pre-transpose model.gab_shared_weight [4096, 64] -> [64, 4096] once
     gab_w_t_name = "npu4d_gab_shared_weight_T"

@@ -5,6 +5,7 @@ import types
 import chess
 import numpy as np
 
+import backend.maia_engine as maia_engine_module
 from backend.maia_engine import (
     Maia3OnnxEngine,
     encode_board,
@@ -84,3 +85,14 @@ def test_session_info_detects_history_input():
     engine._init_session_info()
     assert engine.input_names == {"tokens", "elo_self", "elo_oppo", "history"}
     assert engine._has_history_input is True
+
+
+def test_find_model_prefers_history_variant(tmp_path, monkeypatch):
+    monkeypatch.setattr(maia_engine_module, "MODELS_DIR", tmp_path)
+    (tmp_path / "maia3-79m.npu4d.onnx").write_bytes(b"")
+    (tmp_path / "maia3-79m.history.npu4d.onnx").write_bytes(b"")
+    engine = Maia3OnnxEngine.__new__(Maia3OnnxEngine)
+    assert engine._find_model().name == "maia3-79m.history.npu4d.onnx"
+    other = tmp_path / "custom.onnx"
+    other.write_bytes(b"")
+    assert engine._find_model(model_path=other) == other
