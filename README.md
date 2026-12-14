@@ -1,15 +1,15 @@
 # Oscar Chess Coach — 本地动态 Elo 国际象棋 AI 陪练
 
-受多邻国（Duolingo）国际象棋教练 **Oscar** 启发的本地国际象棋陪练与复盘系统。完全本地离线运行，融合 **Maia-3（5M / 23M）拟人神经网络 + Allie 风格自适应 MCTS + 全强度 Stockfish 19 裁判**，并针对高通骁龙 **Hexagon NPU（QNN HTP）** 做了 ONNX 纯 4D 图手术加速（普通 x64 / ARM64 CPU 亦可无缝运行）。
+受多邻国（Duolingo）国际象棋教练 **Oscar** 启发的本地国际象棋陪练与复盘系统。完全本地离线运行，融合 **Maia-3（5M / 23M / 79M）拟人神经网络 + 受 Allie 启发的自适应轻搜索 MCTS + 全强度 Stockfish 19 裁判**，并针对高通骁龙 **Hexagon NPU（QNN HTP）** 做了 ONNX 纯 4D 图手术加速（普通 Windows x64 / macOS / Linux CPU 亦可无缝运行）。
 
 ## 核心特性
 
 * **拟人化动态 Elo 陪练（200–2600 Elo）**
-  * 底层采用开源 **Maia-3 ONNX**（`maia3-23m` / `maia3-5m`），覆盖 600–2600 Elo，并对 200–599 新手分段做了温度与候选池平滑外推。
-  * **高通 Hexagon NPU 4D 图手术**（`scripts/surgery_maia3_npu.py`）：消除原图 `Einsum`、动态 `Shape` 与 Rank ≥ 5 高维张量，将 8 层多头注意力重写为静态纯 4D 图；在骁龙 X Elite Hexagon NPU 上实现 **5M 仅 1.95 ms / 23M 仅 2.37 ms** 推理（相比原生 CPU 提速 **8.5×**），无 NPU 时自动回退 CPU。
-* **Allie 风格轻搜索与拟人行为**
-  * 借鉴 ICLR 2025 论文 *Allie*：用 **Maia-3 自身人类策略头 + 人类 WDL 价值头** 驱动自适应 PUCT 蒙特卡洛树搜索（按目标 Elo 与局面策略熵动态分配节点数），既减少低级漏算又保留人类棋风；
-  * 局内动态难度控盘（DDA）+ 拟人化主动认输提示（允许初学者选择继续练将杀）。
+  * 底层采用开源 **Maia-3 ONNX**（`maia3-79m` / `maia3-23m` / `maia3-5m`），主体均匀分箱覆盖 600–2600 Elo，并对 200–599 新手分段做了温度与候选池平滑外推。
+  * **高通 Hexagon NPU 4D 图手术**（`scripts/surgery_maia3_npu.py`）：消除原图 9 个 `Einsum`、动态 `Shape` 与 Rank ≥ 5 高维张量，将 8 层多头注意力重写为数学等价的静态纯 4D 图；在骁龙 X Elite Hexagon NPU 上实现单次前向 **5M 1.92 ms / 23M 2.38 ms / 79M 5.30 ms**（相比原生 CPU 提速 **9.5×–13.0×**），无 NPU 时自动回退 CPU（CPU 亦可提速 27%–30%）。
+* **受 Allie 启发的轻搜索与拟人行为**
+  * 借鉴 ICLR 2025 论文 *Allie*：用 **Maia-3 自身人类策略头 + 人类 WDL 价值头** 驱动轻量 PUCT 蒙特卡洛树搜索（结合手写 Elo 分档与局面策略熵动态分配节点数），既减少低级漏算又保留人类棋风；
+  * 局内动态难度控盘（DDA）+ 阈值触发的拟人化主动认输提示（允许初学者选择继续练将杀）。
 * **多邻国风格「实战定级赛」**
   * 一局自适应对局测出初始 Elo：从 600 Elo 起步，每步根据 Stockfish 准确度动态升降对手强度，自动关闭防送子红标，并内置**唯一合法步跳过**与**光杆王/垃圾时间冻结涨分**防虚高机制。
 * **全强度 Stockfish 19 实时点评与逐手复盘**
@@ -63,14 +63,16 @@ pip install -r requirements.txt
 **方式 A（推荐，一键自动下载 + 图手术）：**
 
 ```bash
+# 推荐：一键下载 Maia-3 23M（最均衡）或 79M（旗舰）/ 5M（最轻量）
 python scripts/setup.py maia3-23m
-# 如果想用更轻量的 5M 模型：
+# 其他档位：
+# python scripts/setup.py maia3-79m
 # python scripts/setup.py maia3-5m
 ```
 
 **方式 B（直接从本仓库 GitHub Releases 下载成品 NPU 4D 模型）：**
 
-前往 [Releases](https://github.com/ExXTong/oscar-chess-coach/releases) 下载 `maia3-23m.npu4d.onnx`（或 `maia3-5m.npu4d.onnx`）放到 `models/` 目录，再运行 `python scripts/download_stockfish.py` 获取 Stockfish。
+前往 [Releases](https://github.com/ExXTong/oscar-chess-coach/releases) 下载 `maia3-79m.npu4d.onnx` / `maia3-23m.npu4d.onnx` / `maia3-5m.npu4d.onnx` 放到 `models/` 目录，再运行 `python scripts/download_stockfish.py`（自动适配 Windows / macOS / Linux）获取 Stockfish。
 
 ### 3. 启动服务
 

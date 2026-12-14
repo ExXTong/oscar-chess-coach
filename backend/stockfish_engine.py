@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import shutil
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -10,7 +12,19 @@ import chess
 import chess.engine
 
 ENGINES_DIR = Path(__file__).resolve().parent.parent / "engines" / "stockfish"
-SF_EXE = ENGINES_DIR / "stockfish.exe"
+
+
+def _find_stockfish_bin() -> Path | None:
+    candidates = (
+        [ENGINES_DIR / "stockfish.exe", ENGINES_DIR / "stockfish"]
+        if sys.platform == "win32"
+        else [ENGINES_DIR / "stockfish", ENGINES_DIR / "stockfish.exe"]
+    )
+    for p in candidates:
+        if p.exists():
+            return p
+    sys_sf = shutil.which("stockfish")
+    return Path(sys_sf) if sys_sf else None
 
 
 @dataclass
@@ -56,10 +70,11 @@ class StockfishEngine:
         self._start()
 
     def _start(self) -> None:
-        if not SF_EXE.exists():
+        sf_bin = _find_stockfish_bin()
+        if sf_bin is None:
             return
         try:
-            eng = chess.engine.SimpleEngine.popen_uci(str(SF_EXE))
+            eng = chess.engine.SimpleEngine.popen_uci(str(sf_bin))
             eng.configure({"Threads": self._threads, "Hash": self._hash_mb})
             self._engine = eng
             self.version_name = eng.id.get("name", "Stockfish")

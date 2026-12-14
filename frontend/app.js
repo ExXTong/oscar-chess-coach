@@ -851,7 +851,7 @@
       const badge = $("coachGradeBadge");
       const lossTag =
         fr.cp_loss >= 10000
-          ? " (涉必杀)"
+          ? " (必杀局面)"
           : fr.cp_loss > 0
           ? ` (-${fr.cp_loss}cp)`
           : "";
