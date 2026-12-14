@@ -849,7 +849,13 @@
       $("coachFace").innerHTML = oscarAvatarSvg(fr.mood || "happy");
       $("coachCard").className = `card coach-card accent-${fr.grade || "info"}`;
       const badge = $("coachGradeBadge");
-      badge.textContent = fr.ply === 0 ? "复盘开始" : `${fr.label_zh || "分析"}${fr.cp_loss > 0 ? ` (-${fr.cp_loss}cp)` : ""}`;
+      const lossTag =
+        fr.cp_loss >= 10000
+          ? " (涉必杀)"
+          : fr.cp_loss > 0
+          ? ` (-${fr.cp_loss}cp)`
+          : "";
+      badge.textContent = fr.ply === 0 ? "复盘开始" : `${fr.label_zh || "分析"}${lossTag}`;
       badge.className = `grade-badge grade-${fr.grade || "info"}`;
       $("coachBubble").textContent = fr.comment_zh || "";
       $("resignOfferBox").classList.add("hidden");

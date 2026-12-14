@@ -25,13 +25,17 @@
 
 ## 本地实测性能（Snapdragon X Elite · Batch=1）
 
-| 后端 / 模型 | 平均耗时 (ms) | P50 (ms) | QPS | 相对 FP32 最大误差 |
-| :--- | ---: | ---: | ---: | ---: |
-| CPU (4T) · `maia3-5m.fp32` | 7.60 | 7.56 | 131.6 | 0.0000 |
-| **Hexagon NPU · `maia3-5m.npu4d`** | **1.95** | **1.92** | **512.9** | 0.0725 |
-| CPU (4T) · `maia3-23m.fp32` | 20.03 | 19.20 | 49.9 | 0.0000 |
-| CPU (4T) · `maia3-23m.npu4d` | 15.22 | 15.05 | 65.7 | **0.0000** |
-| **Hexagon NPU · `maia3-23m.npu4d`** | **2.37** | **2.35** | **421.5** | 0.1013 |
+> 测试环境：Windows 11 ARM64 · Python `3.14.7` · `onnxruntime 1.32.0` · `onnxruntime-qnn 2.9.0` · `warmup=5 / iters=40` · CPU 4T / NPU `burst` + `fp16`；一致性基于 20 个实战局面统计。
+
+| 后端 / 模型 | 单次前向 Avg (ms) | P50 (ms) | QPS | `max\|Δlogit\|` | 20 局 Top-1 一致率 | `max\|Δwp\|` |
+| :--- | ---: | ---: | ---: | ---: | :---: | ---: |
+| CPU (4T) · `maia3-5m.fp32` | 8.22 | 8.10 | 121.7 | 0.0000 | 20/20 | 0.0000 |
+| **Hexagon NPU · `maia3-5m.npu4d`** | **1.92** | **1.88** | **521.8** | 0.1267 | **20/20 (100%)** | 0.0032 |
+| CPU (4T) · `maia3-23m.fp32` | 22.63 | 20.85 | 44.2 | 0.0000 | 20/20 | 0.0000 |
+| CPU (4T) · `maia3-23m.npu4d` | 16.37 | 16.34 | 61.1 | **0.0000** | 20/20 | **0.0000** |
+| **Hexagon NPU · `maia3-23m.npu4d`** | **2.38** | **2.38** | **420.0** | 0.1013 | **20/20 (100%)** | 0.0033 |
+| CPU (4T) · `maia3-79m.fp32` | 68.91 | 67.93 | 14.5 | 0.0000 | 20/20 | 0.0000 |
+| **Hexagon NPU · `maia3-79m.npu4d`** | **5.30** | **5.17** | **188.6** | 0.1260 | **20/20 (100%)** | 0.0040 |
 
 ---
 
@@ -91,4 +95,6 @@ uvicorn backend.server:app --host 127.0.0.1 --port 8765
 
 ## License
 
-MIT License
+本项目整体采用 **GNU Affero General Public License v3.0 (AGPL-3.0)** 开源（详见 [LICENSE](./LICENSE)），与上游 [Maia-3](https://github.com/CSSLab/maia3) / [bqrio/maia3-onnx](https://huggingface.co/bqrio/maia3-onnx) 模型权重及其图手术衍生物（`*.npu4d.onnx`）保持一致。
+
+* **Stockfish**：遵循 GPL-3.0 协议（由用户本地通过脚本从官方 Release 自行拉取，不包含在本仓库中）。

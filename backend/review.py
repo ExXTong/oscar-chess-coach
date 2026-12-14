@@ -221,10 +221,12 @@ def analyze_game_for_review(
                     f"走 {san} 让对手逃出生天。"
                 )
             elif risk_level == "danger" and risk_note:
-                comment = f"{risk_note}。推荐改走绿箭头 {best_san}（损失 {cp_loss} cp）。"
+                loss_str = "涉必杀" if cp_loss >= 10000 else f"损失 {cp_loss} cp"
+                comment = f"{risk_note}。推荐改走绿箭头 {best_san}（{loss_str}）。"
             else:
                 ref_part = f"对方走红箭头 {ref_san} 即可抓住破绽。" if ref_san else ""
-                comment = f"{who}走 {san} 损失较大（{cp_loss} cp）。{ref_part}更佳选择是绿箭头 {best_san}。"
+                loss_str = "局势急转直下" if cp_loss >= 10000 else f"损失较大（{cp_loss} cp）"
+                comment = f"{who}走 {san} {loss_str}。{ref_part}更佳选择是绿箭头 {best_san}。"
 
         if by == "player":
             player_accs.append(acc)
