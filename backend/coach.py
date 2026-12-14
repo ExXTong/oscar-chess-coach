@@ -60,7 +60,13 @@ def _square_risk_after_move(board_before: chess.Board, move: chess.Move) -> tupl
         if is_m1:
             return "danger", "极度危险！走这步后对手下一步就能将死你！"
 
-    attackers = b.attackers(opp, move.to_square)
+    # Only count opponent pieces that can LEGALLY capture on to_square
+    # (excludes enemy king on defended squares, pinned pieces, and non-evading pieces during check)
+    attackers = {
+        mv.from_square
+        for mv in b.legal_moves
+        if mv.to_square == move.to_square
+    }
     defenders = b.attackers(mover, move.to_square)
 
     if attackers:
