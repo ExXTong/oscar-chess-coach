@@ -335,7 +335,7 @@
     const defs = Object.entries(palette)
       .map(
         ([k, c]) => `
-        <filter id="arrowGlow_${k}" x="-20%" y="-20%" width="140%" height="140%">
+        <filter id="arrowGlow_${k}" filterUnits="userSpaceOnUse" x="0" y="0" width="800" height="800">
           <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="${c.glow}" flood-opacity="0.5"/>
         </filter>
         <marker id="arrowHead_${k}" markerWidth="6" markerHeight="6" refX="2.5" refY="3" orient="auto">
